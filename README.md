@@ -16,6 +16,10 @@ evaluation harness that judges them, and the operations around the router's own 
 > - **Pitwall's fine-tuned 0.6B router replaces a paid classifier** at higher quality
 >   for about £0 a decision, and ran the whole loop live: drift, retraining, Dyno gate,
 >   canary, promotion, rollback ([results](https://github.com/Utsav0706/pitwall#results)).
+> - **Connected, Scout through Gearbox costs 24% less a question at the same quality**:
+>   on all 50 golden questions judged by Dyno, task success 84% -> 86%, 8/8 trick
+>   questions still answered "not enough evidence", £0.028 -> £0.021 a question
+>   ([report](reports/i5-scout-via-gearbox.md)).
 
 | Project | What it does |
 |---|---|
@@ -24,9 +28,8 @@ evaluation harness that judges them, and the operations around the router's own 
 | [Dyno](https://github.com/Utsav0706/dyno) | Evaluation harness for agents: test cases, trajectory scorers, calibrated LLM judges, run comparison, a CI gate |
 | [Pitwall](https://github.com/Utsav0706/pitwall) | LLMOps for Gearbox's router model: versioned data, fine-tuning, registry, gate, canary, monitoring, drift, retraining |
 
-**Status:** all four projects complete; integration steps I1-I4, I6 and most of I5 done
-(`stack loop`, the tooling for the Scout comparison). Still to come: I5b (Scout through
-Gearbox on the full golden set, judged by Dyno) and the cloud deploy.
+**Status:** all four projects complete; integration steps I1-I6 done, so Scout now goes
+through Gearbox by default. Still to come: the cloud deploy.
 
 ## What it looks like
 
@@ -64,7 +67,7 @@ on 7 Dec 2026; the waits for model calls are cut short.
 flowchart TD
   user["User"] --> scout["Scout<br/>research agent :8001"]
   scout -- "LLM calls (HTTP)" --> claude["Claude Haiku / Sonnet"]
-  scout -. "LLM calls, opt-in (HTTP)" .-> gearbox["Gearbox<br/>router :8002"]
+  scout -- "LLM calls (HTTP)" --> gearbox["Gearbox<br/>router :8002"]
   gearbox -- "POST /route (HTTP)" --> pitwall["Pitwall<br/>router model :8003"]
   gearbox -- "tier S" --> ollama["Ollama<br/>local models"]
   gearbox -- "tiers M, L" --> claude
@@ -86,7 +89,8 @@ keeps each one installable on its own, lets each pin its own dependencies (Gearb
 - **Scout to Gearbox:** Scout speaks the Anthropic Messages format and Gearbox serves
   `/v1/messages`, so routing Scout through Gearbox is one line of Scout config. Gearbox
   picks the tier from Scout's task tag and never goes above the model Scout asked for.
-  Off by default until I5 has measured it on the full golden set.
+  On by default since I5 measured it on the full golden set (`--scout-direct` turns it
+  off).
 - **Gearbox to Pitwall:** Gearbox's router v4 calls Pitwall's `POST /route`, with a 10%
   canary to the candidate model; if Pitwall is down, Gearbox falls back to tier M.
 - **Dyno to Scout and Gearbox:** HTTP adapters run Dyno's cases against the running
@@ -148,7 +152,7 @@ two versions route the same prompts the same way. The aliases didn't move.
 | I2: Gearbox metrics in Prometheus | Both targets scraped; 8 alert rules; cost per 1,000 requests measured live at £0.073 on a mixed-tier sample |
 | I3: Gearbox's live evaluation through Dyno | 30 test prompts: Dyno quality 90%, 91% saved against always-L, Dyno's judge agrees with Gearbox's own on 28 of 30 ([report](https://github.com/Utsav0706/gearbox/blob/main/reports/eval_dyno.md)) |
 | I4: the whole system as one command | 6 services healthy in ~2.5 GB; a request through Gearbox routed by Pitwall; CI builds the pinned commits in Docker Compose and passes 10 smoke checks |
-| I5: Scout through Gearbox, judged by Dyno | Pending (after Tavily's monthly reset, ~£2.80); the 1-case smoke test passed both ways, £0.0181 -> £0.0135 a question |
+| I5: Scout through Gearbox, judged by Dyno | All 50 golden questions both ways, same day: task success 84% -> 86%, hallucination 98% -> 98%, unanswerable 8/8 both, £0.0280 -> £0.0213 a question, 36 s -> 33 s median; Gearbox sent 91% of Scout's calls to Haiku, 9% to Sonnet. Every rule passed, so it is now the default ([report](reports/i5-scout-via-gearbox.md)) |
 
 Gearbox's dashboard in Grafana while the system runs (`stack up`, free tier-S traffic
 routed by Pitwall):
@@ -170,7 +174,8 @@ stack down
 order, waits for each health check, and reuses anything already running. Gearbox routes
 through Pitwall (router `v4-finetuned`, 10% canary to `v4-candidate`) using a config
 generated in `runs/`, so no project's repository is changed. `--ui` adds the three
-Streamlit apps; `--scout-via-gearbox` sends Scout's model calls through Gearbox.
+Streamlit apps. Scout's model calls go through Gearbox (the result of I5);
+`--scout-direct` sends them straight to Anthropic instead.
 `stack status` shows health, process and memory; `stack down` stops only what `stack up`
 started.
 
@@ -230,15 +235,13 @@ Paid API calls, as each project's own README or reports record them:
 | Dyno (baselines, before/after, gate demo, judges) | under £4 |
 | Scout | £1.63 for the 50-question baseline, £0.055 for the red-team run |
 | Pitwall (training on free Colab; canaries, sampled judging) | about £0.022 |
-| Integration so far (I1-I5a) | about £0.06 |
+| Integration (I1-I6; I5b was £2.76 of it) | about £2.82 |
 
 Every paid command shows an estimate first and stops at a cap. Running costs are in each
 project's README.
 
 ## Limits and what's next
 
-- **I5b** measures Scout through Gearbox on the full 50-question golden set, judged by
-  Dyno, before that becomes the default (~£2.80; the tooling is built and smoke-tested).
 - **The cloud deploy** of all four together is planned separately; today everything runs
   on one machine or in Compose.
 - **The router model doesn't beat "always use M".** Gearbox, Pitwall and Dyno all found
@@ -259,6 +262,6 @@ More: [visitor FAQ](docs/faq.md).
 | I3 | Gearbox's live evaluation through Dyno | £0.018 |
 | I4 | One command to start the whole system; Compose file checked in CI | £0 |
 | I5a | Dyno's eval workflow can route Scout through Gearbox; the comparison report; a 1-case smoke test | £0.036 |
-| I5b | Scout through Gearbox, judged by Dyno on the full golden set | ~£2.80 |
+| I5b | Scout through Gearbox, judged by Dyno on the full golden set; now the default | £2.76 |
 | I5c | `stack loop`: the loop through all four as one command | £0 |
 | I6 | This README and the visitor FAQ | £0 |

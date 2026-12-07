@@ -83,7 +83,7 @@ def pins(
         typer.echo(f"moved pins: {', '.join(changed)} (review and commit stack.toml)")
 
 
-def _setup(scout_via_gearbox: bool = False):  # type: ignore[no-untyped-def]
+def _setup(scout_via_gearbox: bool = True):  # type: ignore[no-untyped-def]
     from stack import services as svc
 
     root = Path.cwd()
@@ -96,15 +96,21 @@ def up(
     ui: Annotated[
         bool, typer.Option("--ui", help="Also the Streamlit apps (~200 MB each).")
     ] = False,
-    scout_via_gearbox: Annotated[
-        bool, typer.Option("--scout-via-gearbox", help="Scout's model calls go through Gearbox.")
+    scout_direct: Annotated[
+        bool,
+        typer.Option(
+            "--scout-direct",
+            help="Scout calls Anthropic itself instead of going through Gearbox.",
+        ),
     ] = False,
 ) -> None:
-    """Start the system: MLflow, Pitwall, Gearbox (routed by Pitwall), Scout,
-    Prometheus, Grafana (and the dashboards with --ui). Run from the uv-ai-stack folder."""
+    """Start the system: MLflow, Pitwall, Gearbox (routed by Pitwall), Scout (through
+    Gearbox, chosen by integration step I5), Prometheus, Grafana (and the dashboards
+    with --ui). Run from the uv-ai-stack folder."""
     from stack import configs, runner
     from stack import services as svc
 
+    scout_via_gearbox = not scout_direct
     root, projects, all_services = _setup(scout_via_gearbox)
     for state in (pins_mod.local_state(p, root) for p in projects.values()):
         if state.relation != "same" or state.dirty:

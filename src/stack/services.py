@@ -39,7 +39,7 @@ def venv_bin(project_dir: Path, name: str) -> Path:
     return project_dir / ".venv" / "bin" / name
 
 
-def services(root: Path, scout_via_gearbox: bool = False) -> list[Service]:
+def services(root: Path, scout_via_gearbox: bool = True) -> list[Service]:
     """The stack's services in a valid start order. `root` is the uv-ai-stack folder."""
     scout_env = {"CONFIG_PATH": str((root / SCOUT_CONFIG).resolve())} if scout_via_gearbox else {}
     return [

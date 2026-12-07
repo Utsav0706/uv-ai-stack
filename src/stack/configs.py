@@ -5,9 +5,9 @@ project is wired without touching its repository:
 
 - Gearbox routes through Pitwall (router v4-finetuned = Pitwall's production model,
   10% canary to v4-candidate);
-- Scout (only with --scout-via-gearbox) sends its model calls to Gearbox, which
-  picks the tier by Scout's task tags. This becomes the default only once the full
-  golden-set check through Dyno (integration step I5) has passed.
+- Scout sends its model calls to Gearbox, which picks the tier by Scout's task tags
+  (the default since integration step I5 passed on the full golden set, 7 Dec 2026;
+  `stack up --scout-direct` turns it off).
 
 Relative paths inside each config stay relative to that project's folder, where the
 project runs.

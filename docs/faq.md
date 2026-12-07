@@ -36,16 +36,19 @@ Compose is how the system would run on a Linux server, so CI proves the Compose 
 works on every push: it builds the four pinned commits, starts them with Postgres and
 Redis, and runs the smoke checks.
 
-## Why doesn't Scout go through Gearbox by default?
+## Why does Scout go through Gearbox by default?
 
-Routing Scout through Gearbox moves its planner from Sonnet to Haiku. On 3 questions it
-halved the cost per report and covered the same key points, but the Haiku planner asks
-fewer sub-questions, so reports kept fewer claims
-([report](https://github.com/Utsav0706/gearbox/blob/main/reports/scout.md)), and 3
-questions prove little. Step I5 runs Scout's full
-50-question golden set directly and through Gearbox, judged by Dyno with the same
-calibrated judges, and the default changes only if quality holds. Until then it is one
-flag: `stack up --scout-via-gearbox`.
+Because it was measured first. Routing Scout through Gearbox moves most of its calls,
+including the planner, from Sonnet to Haiku. An early check on 3 questions halved the
+cost but kept fewer claims, which proved little, so step I5 ran Scout's full
+50-question golden set directly and through Gearbox on the same day, judged by Dyno
+with the same calibrated judges. Four rules were fixed before the run: task success
+may drop by at most 5 points, every unanswerable question must still pass,
+hallucination may not get worse, and cost must fall. All four passed: task success
+84% -> 86%, hallucination 98% both, 8/8 unanswerable both, £0.0280 -> £0.0213 a
+question ([report](../reports/i5-scout-via-gearbox.md)). Nine cases changed result, four
+for the worse and five for the better; with one attempt each, that is within run-to-run
+noise (McNemar p = 1.0). `stack up --scout-direct` turns it off.
 
 ## The router model doesn't beat "always use the medium model". Isn't that a failure?
 

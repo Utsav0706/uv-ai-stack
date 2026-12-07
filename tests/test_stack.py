@@ -23,8 +23,10 @@ def test_default_services_skip_the_uis_and_start_in_dependency_order() -> None:
 
 
 def test_scout_waits_for_gearbox_only_when_routed_through_it() -> None:
-    direct = {s.name: s for s in svc.services(ROOT)}
+    direct = {s.name: s for s in svc.services(ROOT, scout_via_gearbox=False)}
     via = {s.name: s for s in svc.services(ROOT, scout_via_gearbox=True)}
+    default = {s.name: s for s in svc.services(ROOT)}
+    assert default["scout"].depends_on == ("gearbox",)  # through Gearbox since I5
     assert direct["scout"].depends_on == () and "CONFIG_PATH" not in direct["scout"].env
     assert via["scout"].depends_on == ("gearbox",)
     assert via["scout"].env["CONFIG_PATH"].endswith("scout-via-gearbox.yaml")
