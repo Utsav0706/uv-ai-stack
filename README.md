@@ -28,6 +28,36 @@ evaluation harness that judges them, and the operations around the router's own 
 (`stack loop`, the tooling for the Scout comparison). Still to come: I5b (Scout through
 Gearbox on the full golden set, judged by Dyno) and the cloud deploy.
 
+## What it looks like
+
+`stack status` with all nine services up, then one `stack loop`: 40 live prompts routed
+through Gearbox by Pitwall's model (capped at the free tier), Pitwall's drift check on
+them, a dry-run Dyno gate on v1, and the alerts. Replayed from the real output of a run
+on 7 Dec 2026; the waits for model calls are cut short.
+
+![stack status and stack loop](docs/images/stack_loop.gif)
+
+<details>
+<summary>Each project's own screens, recorded from the same running system</summary>
+
+**Scout**: History, a stored report with cited claims, Usage
+
+![Scout](https://raw.githubusercontent.com/Utsav0706/scout/main/docs/images/scout_tour.gif)
+
+**Gearbox**: dashboard, a Try it request at the free tier, Grafana
+
+![Gearbox](https://raw.githubusercontent.com/Utsav0706/gearbox/main/docs/images/gearbox_tour.gif)
+
+**Dyno**: Runs, Run, Compare and Clusters
+
+![Dyno](https://raw.githubusercontent.com/Utsav0706/dyno/main/docs/images/dashboard_tour.gif)
+
+**Pitwall**: Grafana, MLflow registry, Prometheus alerts, a drift report
+
+![Pitwall](https://raw.githubusercontent.com/Utsav0706/pitwall/main/docs/images/pitwall_tour.gif)
+
+</details>
+
 ## How they connect
 
 ```mermaid
